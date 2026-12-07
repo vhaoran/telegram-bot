@@ -42,7 +42,7 @@ async fn run_test(api: Api, message: Message) -> Result<(), Error> {
     let resp = api.send(chat.audio(file)).await?;
 
     // Resend an audio file by file_id
-    if let MessageKind::Audio { data } = resp.kind {
+    if let MessageKind::Audio { data, .. } = resp.kind {
         api.send(chat.audio(InputFileRef::new(data.file_id)))
             .await?;
     }

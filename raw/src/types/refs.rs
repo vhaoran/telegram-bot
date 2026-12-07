@@ -317,6 +317,56 @@ impl ToMessageId for MessageOrChannelPost {
 pub struct MessageId(Integer);
 integer_id_impls!(MessageId);
 
+/// 批量获取 `MessageId` 列表（注意：Bot API 10.5 新增 copyMessages / forwardMessages 需要）。
+///
+/// 单条消息与消息列表都实现了本 trait，因此 `CopyMessages::new` / `ForwardMessages::new`
+/// 既接受一个 `Message`，也接受 `Vec<Message>`。
+pub trait ToMessageIds {
+    fn to_message_ids(&self) -> Vec<MessageId>;
+}
+
+impl ToMessageIds for MessageId {
+    fn to_message_ids(&self) -> Vec<MessageId> {
+        vec![*self]
+    }
+}
+
+impl<M> ToMessageIds for [M]
+where
+    M: ToMessageId,
+{
+    fn to_message_ids(&self) -> Vec<MessageId> {
+        self.iter().map(|m| m.to_message_id()).collect()
+    }
+}
+
+impl<M> ToMessageIds for Vec<M>
+where
+    M: ToMessageId,
+{
+    fn to_message_ids(&self) -> Vec<MessageId> {
+        self.as_slice().to_message_ids()
+    }
+}
+
+#[cfg(test)]
+mod t {
+    use super::*;
+
+    #[test]
+    fn to_message_ids_from_vec_and_single() {
+        let ids = vec![MessageId::new(1), MessageId::new(2)];
+        println!("{:#?}", ids.to_message_ids());
+        assert_eq!(ids.to_message_ids(), vec![MessageId::new(1), MessageId::new(2)]);
+
+        let single = MessageId::new(77);
+        assert_eq!(single.to_message_ids(), vec![MessageId::new(77)]);
+
+        // 切片同样可用
+        assert_eq!(ids[..].to_message_ids(), vec![MessageId::new(1), MessageId::new(2)]);
+    }
+}
+
 /// Get `FileRef` from the type reference.
 pub trait ToFileRef {
     fn to_file_ref(&self) -> FileRef;

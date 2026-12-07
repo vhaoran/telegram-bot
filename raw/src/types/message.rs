@@ -160,6 +160,12 @@ pub enum MessageKind {
         media_group_id: Option<String>,
     },
 
+    /// 注意：Bot API 10.1 新增 rich_message（富文本消息，blocks 里可混排文字、图片、视频等）。
+    /// 暂不强类型解析 blocks，原样保留 JSON 以免整条消息落进 Unknown 后内容丢失。
+    RichMessage {
+        /// 原始 rich_message 报文（含 blocks、is_rtl）。
+        data: RawJson,
+    },
     /// Message is a voice message.
     Voice {
         /// Information about the file.
@@ -430,6 +436,8 @@ impl Message {
 
         //old maybe_field!(audio, Audio);
         //new
+        // 注意：Bot API 10.1 新增 rich_message，放在媒体分支之前先拦一道
+        maybe_field!(rich_message, RichMessage);
         maybe_field_with_caption_and_group!(audio, Audio);
         //old maybe_field_with_caption!(document, Document);
         maybe_field_with_caption_and_group!(document, Document);
@@ -589,6 +597,8 @@ impl ChannelPost {
         }
 
         // maybe_field!(audio, Audio);
+        // 注意：Bot API 10.1 新增 rich_message，放在媒体分支之前先拦一道
+        maybe_field!(rich_message, RichMessage);
         maybe_field_with_caption_and_group!(audio, Audio);
         //old maybe_field_with_caption!(document, Document);
         maybe_field_with_caption_and_group!(document, Document);
@@ -701,6 +711,8 @@ pub struct RawMessage {
     pub video: Option<Video>,
     /// Message is a animation, information about the animation.
     pub animation: Option<Animation>,
+    /// 注意：Bot API 10.1 新增 rich_message 字段，先原样保留 JSON，不做强类型解析
+    pub rich_message: Option<RawJson>,
 
     /// Message is a voice message, information about the file.
     pub voice: Option<Voice>,
@@ -1025,6 +1037,8 @@ pub struct RawMessageEntity {
 pub struct PhotoSize {
     /// Unique identifier for this file.
     pub file_id: String,
+    /// 注意：file_unique_id 是老版本没有、新版本必发的键，故用 Option 兼容旧报文
+    pub file_unique_id: Option<String>,
     /// Photo width.
     pub width: Integer,
     /// Photo height.
@@ -1034,10 +1048,12 @@ pub struct PhotoSize {
 }
 
 /// This object represents an audio file to be treated as music by the Telegram clients.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Deserialize)]
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct Audio {
     /// Unique identifier for this file.
     pub file_id: String,
+    /// 注意：file_unique_id 是老版本没有、新版本必发的键，故用 Option 兼容旧报文
+    pub file_unique_id: Option<String>,
     /// Duration of the audio in seconds as defined by sender.
     pub duration: Integer,
     /// Performer of the audio as defined by sender or by audio tags.
@@ -1048,14 +1064,21 @@ pub struct Audio {
     pub mime_type: Option<String>,
     /// File size.
     pub file_size: Option<Integer>,
+    /// 注意：Bot API 6.6 起缩略图键名由 thumb 改为 thumbnail，此处沿用官方新名
+    pub thumbnail: Option<PhotoSize>,
 }
 
 /// This object represents a general file (as opposed to photos, voice messages and audio files).
-#[derive(Debug, Clone, PartialEq, PartialOrd, Deserialize)]
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct Document {
     /// Unique file identifier.
     pub file_id: String,
+    /// 注意：file_unique_id 是老版本没有、新版本必发的键，故用 Option 兼容旧报文
+    pub file_unique_id: Option<String>,
     /// Document thumbnail as defined by sender.
+    ///
+    /// 字段名保留 thumb 以免打断外部读取；新旧两个键名都会收下，优先官方新键 thumbnail
+    /// （注意：Bot API 6.6 起官方把 thumb 改名为 thumbnail）
     pub thumb: Option<PhotoSize>,
     /// Original filename as defined by sender.
     pub file_name: Option<String>,
@@ -1088,10 +1111,12 @@ pub struct Sticker {
 }
 
 /// This object represents a video file.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Deserialize)]
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct Video {
     /// Unique identifier for this file.
     pub file_id: String,
+    /// 注意：file_unique_id 是老版本没有、新版本必发的键，故用 Option 兼容旧报文
+    pub file_unique_id: Option<String>,
     /// Video width as defined by sender.
     pub width: Integer,
     /// Video height as defined by sender.
@@ -1099,6 +1124,9 @@ pub struct Video {
     /// Duration of the video in seconds as defined by sender.
     pub duration: Integer,
     /// Video thumbnail.
+    ///
+    /// 字段名保留 thumb 以免打断外部读取；新旧两个键名都会收下，优先官方新键 thumbnail
+    /// （注意：Bot API 6.6 起官方把 thumb 改名为 thumbnail）
     pub thumb: Option<PhotoSize>,
     /// Mime type of a file as defined by sender.
     pub mime_type: Option<String>,
@@ -1106,10 +1134,12 @@ pub struct Video {
     pub file_size: Option<Integer>,
 }
 /// This object represents a video file.
-#[derive(Debug, Clone, PartialEq, PartialOrd, Deserialize)]
+#[derive(Debug, Clone, PartialEq, PartialOrd)]
 pub struct Animation {
     /// Unique identifier for this file.
     pub file_id: String,
+    /// 注意：file_unique_id 是老版本没有、新版本必发的键，故用 Option 兼容旧报文
+    pub file_unique_id: Option<String>,
     /// Video width as defined by sender.
     pub width: Integer,
     /// Video height as defined by sender.
@@ -1117,11 +1147,162 @@ pub struct Animation {
     /// Duration of the video in seconds as defined by sender.
     pub duration: Integer,
     /// Video thumbnail.
+    ///
+    /// 字段名保留 thumb 以免打断外部读取；新旧两个键名都会收下，优先官方新键 thumbnail
+    /// （注意：Bot API 6.6 起官方把 thumb 改名为 thumbnail）
     pub thumb: Option<PhotoSize>,
     /// Mime type of a file as defined by sender.
     pub mime_type: Option<String>,
     /// File size.
     pub file_size: Option<Integer>,
+}
+
+impl<'de> Deserialize<'de> for Audio {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        // 中转结构：新旧两个缩略图键名都收，避免 alias 在双键同现时报 duplicate field
+        #[derive(Deserialize)]
+        struct Raw {
+            file_id: String,
+            #[serde(default)]
+            file_unique_id: Option<String>,
+            duration: Integer,
+            #[serde(default)]
+            performer: Option<String>,
+            #[serde(default)]
+            title: Option<String>,
+            #[serde(default)]
+            mime_type: Option<String>,
+            #[serde(default)]
+            file_size: Option<Integer>,
+            #[serde(default)]
+            thumb: Option<PhotoSize>,
+            #[serde(default)]
+            thumbnail: Option<PhotoSize>,
+        }
+
+        let raw = Raw::deserialize(deserializer)?;
+        Ok(Audio {
+            file_id: raw.file_id,
+            file_unique_id: raw.file_unique_id,
+            duration: raw.duration,
+            performer: raw.performer,
+            title: raw.title,
+            mime_type: raw.mime_type,
+            file_size: raw.file_size,
+            thumbnail: raw.thumbnail.or(raw.thumb),
+        })
+    }
+}
+
+impl<'de> Deserialize<'de> for Document {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct Raw {
+            file_id: String,
+            #[serde(default)]
+            file_unique_id: Option<String>,
+            #[serde(default)]
+            thumb: Option<PhotoSize>,
+            #[serde(default)]
+            thumbnail: Option<PhotoSize>,
+            #[serde(default)]
+            file_name: Option<String>,
+            #[serde(default)]
+            mime_type: Option<String>,
+            #[serde(default)]
+            file_size: Option<Integer>,
+        }
+
+        let raw = Raw::deserialize(deserializer)?;
+        Ok(Document {
+            file_id: raw.file_id,
+            file_unique_id: raw.file_unique_id,
+            thumb: raw.thumbnail.or(raw.thumb),
+            file_name: raw.file_name,
+            mime_type: raw.mime_type,
+            file_size: raw.file_size,
+        })
+    }
+}
+
+impl<'de> Deserialize<'de> for Video {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct Raw {
+            file_id: String,
+            #[serde(default)]
+            file_unique_id: Option<String>,
+            width: Integer,
+            height: Integer,
+            duration: Integer,
+            #[serde(default)]
+            thumb: Option<PhotoSize>,
+            #[serde(default)]
+            thumbnail: Option<PhotoSize>,
+            #[serde(default)]
+            mime_type: Option<String>,
+            #[serde(default)]
+            file_size: Option<Integer>,
+        }
+
+        let raw = Raw::deserialize(deserializer)?;
+        Ok(Video {
+            file_id: raw.file_id,
+            file_unique_id: raw.file_unique_id,
+            width: raw.width,
+            height: raw.height,
+            duration: raw.duration,
+            thumb: raw.thumbnail.or(raw.thumb),
+            mime_type: raw.mime_type,
+            file_size: raw.file_size,
+        })
+    }
+}
+
+impl<'de> Deserialize<'de> for Animation {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        struct Raw {
+            file_id: String,
+            #[serde(default)]
+            file_unique_id: Option<String>,
+            width: Integer,
+            height: Integer,
+            duration: Integer,
+            #[serde(default)]
+            thumb: Option<PhotoSize>,
+            #[serde(default)]
+            thumbnail: Option<PhotoSize>,
+            #[serde(default)]
+            mime_type: Option<String>,
+            #[serde(default)]
+            file_size: Option<Integer>,
+        }
+
+        let raw = Raw::deserialize(deserializer)?;
+        Ok(Animation {
+            file_id: raw.file_id,
+            file_unique_id: raw.file_unique_id,
+            width: raw.width,
+            height: raw.height,
+            duration: raw.duration,
+            thumb: raw.thumbnail.or(raw.thumb),
+            mime_type: raw.mime_type,
+            file_size: raw.file_size,
+        })
+    }
 }
 
 /// This object represents a voice note.
@@ -1297,6 +1478,208 @@ impl ::std::fmt::Display for ParseMode {
             ParseMode::Markdown => write!(f, "Markdown"),
             ParseMode::MarkdownV2 => write!(f, "MarkdownV2"),
             ParseMode::Html => write!(f, "HTML"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod t {
+    use super::*;
+
+    /// 报文外壳：private 会话，只有正文部分不同
+    fn msg(body: &str) -> String {
+        format!(
+            r#"{{"message_id":1,"from":{{"id":1,"is_bot":false,"first_name":"A"}},
+            "date":1,"chat":{{"id":1,"type":"private","first_name":"A"}},{}}}"#,
+            body
+        )
+    }
+
+    /// 报文外壳：频道帖，用来覆盖 ChannelPost 那套分发逻辑
+    fn post(body: &str) -> String {
+        format!(
+            r#"{{"message_id":1,"date":1,
+            "chat":{{"id":-100, "type":"channel","title":"T"}},{}}}"#,
+            body
+        )
+    }
+
+    /// 10.5 的新缩略图键名 thumbnail，应该能被 thumb 字段吃下
+    const THUMB: &str = r#""thumbnail":{"file_id":"t","file_unique_id":"tu","width":10,"height":10}"#;
+
+    #[test]
+    fn video_105_thumbnail_and_file_unique_id() {
+        let s = msg(&format!(
+            r#""video":{{"file_id":"v","file_unique_id":"vu","width":100,"height":100,
+            "duration":3,{}, "file_name":"a.mp4","mime_type":"video/mp4","file_size":1000}}"#,
+            THUMB
+        ));
+        let m: Message = serde_json::from_str(&s).expect("解析失败");
+        println!("{:#?}", m.kind);
+        match m.kind {
+            MessageKind::Video { data, .. } => {
+                assert!(data.thumb.is_some(), "10.5 的 thumbnail 没被吃下");
+                assert_eq!(data.file_unique_id.as_deref(), Some("vu"));
+            }
+            other => panic!("没解成 Video: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn video_both_thumb_keys_from_real_api() {
+        // 真实报文同时带 thumb 和 thumbnail，用 alias 会报 duplicate field，这里必须能过
+        let s = msg(
+            r#""video":{"file_id":"v","file_unique_id":"vu","width":100,"height":100,"duration":3,
+            "thumb":{"file_id":"old","file_unique_id":"oldu","width":90,"height":90},
+            "thumbnail":{"file_id":"new","file_unique_id":"newu","width":10,"height":10},
+            "file_name":"a.mp4","mime_type":"video/mp4","file_size":1000}"#,
+        );
+        let m: Message = serde_json::from_str(&s).expect("双键报文解析失败");
+        match m.kind {
+            MessageKind::Video { data, .. } => {
+                let t = data.thumb.expect("缩略图没拿到");
+                assert_eq!(t.file_id, "new", "双键同现时应优先官方新键 thumbnail");
+            }
+            other => panic!("没解成 Video: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn document_both_thumb_keys_from_real_api() {
+        let s = msg(
+            r#""document":{"file_id":"d","file_unique_id":"du","file_size":4876,"file_name":"a.png",
+            "mime_type":"image/png",
+            "thumb":{"file_id":"old","width":320,"height":240},
+            "thumbnail":{"file_id":"new","file_unique_id":"newu","width":320,"height":240}}"#,
+        );
+        let m: Message = serde_json::from_str(&s).expect("双键报文解析失败");
+        match m.kind {
+            MessageKind::Document { data, .. } => {
+                assert_eq!(data.thumb.expect("缩略图没拿到").file_id, "new");
+                assert_eq!(data.file_unique_id.as_deref(), Some("du"));
+            }
+            other => panic!("没解成 Document: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn audio_both_thumb_keys_from_real_api() {
+        let s = msg(
+            r#""audio":{"file_id":"a","file_unique_id":"au","duration":30,
+            "thumb":{"file_id":"old","width":90,"height":90},
+            "thumbnail":{"file_id":"new","file_unique_id":"newu","width":90,"height":90},
+            "mime_type":"audio/mpeg"}"#,
+        );
+        let m: Message = serde_json::from_str(&s).expect("双键报文解析失败");
+        match m.kind {
+            MessageKind::Audio { data, .. } => {
+                assert_eq!(data.thumbnail.expect("封面没拿到").file_id, "new");
+                assert_eq!(data.file_unique_id.as_deref(), Some("au"));
+            }
+            other => panic!("没解成 Audio: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn video_old_thumb_still_works() {        let s = msg(
+            r#""video":{"file_id":"v","width":100,"height":100,"duration":3,
+            "thumb":{"file_id":"t","width":10,"height":10}}"#,
+        );
+        let m: Message = serde_json::from_str(&s).expect("解析失败");
+        match m.kind {
+            MessageKind::Video { data, .. } => assert!(data.thumb.is_some(), "老 thumb 键名失效"),
+            other => panic!("没解成 Video: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn animation_105() {
+        let s = msg(&format!(
+            r#""animation":{{"file_id":"a","file_unique_id":"au","width":100,"height":100,
+            "duration":2,{}, "mime_type":"video/mp4"}}"#,
+            THUMB
+        ));
+        let m: Message = serde_json::from_str(&s).expect("解析失败");
+        match m.kind {
+            MessageKind::Animation { data, .. } => {
+                assert!(data.thumb.is_some());
+                assert_eq!(data.file_unique_id.as_deref(), Some("au"));
+            }
+            other => panic!("没解成 Animation: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn audio_105_thumbnail() {
+        let s = msg(&format!(
+            r#""audio":{{"file_id":"a","file_unique_id":"au","duration":30,
+            "performer":"P","title":"T",{}, "mime_type":"audio/mpeg"}}"#,
+            THUMB
+        ));
+        let m: Message = serde_json::from_str(&s).expect("解析失败");
+        match m.kind {
+            MessageKind::Audio { data, .. } => {
+                assert!(data.thumbnail.is_some(), "audio 缩略图没被吃下");
+                assert_eq!(data.file_unique_id.as_deref(), Some("au"));
+            }
+            other => panic!("没解成 Audio: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn document_105() {
+        let s = msg(&format!(
+            r#""document":{{"file_id":"d","file_unique_id":"du",{},
+            "file_name":"a.pdf","mime_type":"application/pdf"}}"#,
+            THUMB
+        ));
+        let m: Message = serde_json::from_str(&s).expect("解析失败");
+        match m.kind {
+            MessageKind::Document { data, .. } => {
+                assert!(data.thumb.is_some());
+                assert_eq!(data.file_unique_id.as_deref(), Some("du"));
+            }
+            other => panic!("没解成 Document: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn photo_105_file_unique_id() {
+        let s = msg(
+            r#""photo":[{"file_id":"p","file_unique_id":"pu","width":10,"height":10}]"#,
+        );
+        let m: Message = serde_json::from_str(&s).expect("解析失败");
+        match m.kind {
+            MessageKind::Photo { data, .. } => {
+                assert_eq!(data[0].file_unique_id.as_deref(), Some("pu"));
+            }
+            other => panic!("没解成 Photo: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn rich_message_not_unknown() {
+        let s = msg(
+            r#""rich_message":{"blocks":[{"type":"paragraph","text":[{"type":"bold","text":"hi"}]}],
+            "is_rtl":false}"#,
+        );
+        let m: Message = serde_json::from_str(&s).expect("解析失败");
+        match m.kind {
+            MessageKind::RichMessage { data } => {
+                println!("{:#?}", data);
+                assert!(data.get("blocks").is_some(), "blocks 没保留下来");
+            }
+            other => panic!("rich_message 落进了其它分支: {:?}", other),
+        }
+    }
+
+    #[test]
+    fn rich_message_as_channel_post() {
+        let s = post(r#""rich_message":{"blocks":[{"type":"divider"}],"is_rtl":true}"#);
+        let cp: ChannelPost = serde_json::from_str(&s).expect("解析失败");
+        match cp.kind {
+            MessageKind::RichMessage { data } => assert_eq!(data.get("is_rtl"), Some(&serde_json::json!(true))),
+            other => panic!("频道帖 rich_message 没解出来: {:?}", other),
         }
     }
 }

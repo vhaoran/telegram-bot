@@ -20,7 +20,10 @@ pub struct ProxyCfg {
 }
 
 #[tokio::test]
+#[ignore = "需要本地 HTTP 代理 127.0.0.1:33210"]
 async fn test_xxx() -> anyhow::Result<()> {
+    use hyper::body::to_bytes;
+
     // self::p_test().await?;
 
     let uri: Uri =

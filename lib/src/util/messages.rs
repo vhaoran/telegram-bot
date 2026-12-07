@@ -47,6 +47,8 @@ impl MessageText for MessageKind {
             MessageKind::Sticker { .. } => None,
             MessageKind::Video { caption, .. } => caption.to_owned(),
             MessageKind::Animation { caption, .. } => caption.to_owned(),
+            // 注意：Bot API 10.1 新增 rich_message；blocks 未强类型解析，这里拿不到纯文本
+            MessageKind::RichMessage { .. } => None,
             MessageKind::Voice { .. } => None,
             MessageKind::VideoNote { .. } => None,
             MessageKind::Contact { data } => Some(data.first_name.to_owned()),
@@ -139,6 +141,8 @@ impl MessageGetFiles for MessageKind {
                 }
                 Some(files)
             }
+            // 注意：Bot API 10.1 新增 rich_message；blocks 里的媒体未强类型解析，暂不提供文件
+            MessageKind::RichMessage { .. } => None,
             MessageKind::Contact { .. } => None,
             MessageKind::Location { .. } => None,
             MessageKind::Poll { .. } => None,

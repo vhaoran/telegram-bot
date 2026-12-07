@@ -241,6 +241,10 @@ pub struct InlineKeyboardButton {
     /// “success” (green) or
     /// “primary” (blue).
     /// If omitted, then an app-specific style is used.
+    ///
+    /// 注意：这个字段必须跳过 None，否则会序列化成 `"style":null`，
+    /// Telegram 会直接返回 400（can't parse InlineKeyboardButton: Field "style" must be of type String）。
+    #[serde(skip_serializing_if = "Option::is_none")]
     style: Option<String>,
 
     #[serde(flatten)]
@@ -351,5 +355,29 @@ impl ForceReply {
     pub fn selective(&mut self) -> &mut Self {
         self.selective = true;
         self
+    }
+}
+
+#[cfg(test)]
+mod t {
+    use super::*;
+
+    /// 普通按钮不能带 "style":null，否则 Telegram 报 400
+    #[test]
+    fn inline_button_without_style_has_no_null() {
+        let btn = InlineKeyboardButton::callback("点我", "cb");
+        let body = serde_json::to_string(&btn).expect("序列化失败");
+        println!("{}", body);
+        assert!(!body.contains("style"), "不该出现 style 键：{}", body);
+        assert!(body.contains("callback_data"), "按钮类型丢了");
+    }
+
+    /// 显式设置了 style 时仍要正常带上
+    #[test]
+    fn inline_button_with_style() {
+        let btn = InlineKeyboardButton::url("打开", "https://example.com").style_("primary");
+        let body = serde_json::to_string(&btn).expect("序列化失败");
+        println!("{}", body);
+        assert!(body.contains(r#""style":"primary""#), "style 没带上：{}", body);
     }
 }

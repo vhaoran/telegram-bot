@@ -58,7 +58,7 @@ async fn test_edit_message(api: Api, message: Message) -> Result<(), Error> {
 
 async fn test_get_chat(api: Api, message: Message) -> Result<(), Error> {
     let chat = api.send(message.chat.get_chat()).await?;
-    api.send(chat.text(format!("Chat id {}", chat.id())))
+    api.send(chat.id().text(format!("Chat id {}", chat.id())))
         .await?;
     Ok(())
 }

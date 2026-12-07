@@ -79,3 +79,24 @@ where
         CopyMessage::new(self.to_message_id(), self.to_source_chat(), to)
     }
 }
+
+#[cfg(test)]
+mod t {
+    use super::*;
+
+    /// 复制消息时带上 inline 键盘，确认 reply_markup 进了请求体
+    #[test]
+    fn copy_with_inline_keyboard() {
+        let mut req = CopyMessage::new(MessageId::new(30112), ChatId::new(-100), ChatId::new(1607726842));
+        req.reply_markup(vec![vec![
+            InlineKeyboardButton::url("打开", "https://example.com"),
+            InlineKeyboardButton::callback("点我", "cb_data"),
+        ]]);
+        let body = serde_json::to_string(&req).expect("序列化失败");
+        println!("{}", body);
+        assert!(body.contains(r#""reply_markup""#), "reply_markup 没进 body");
+        assert!(body.contains(r#""inline_keyboard""#), "inline_keyboard 没进 body");
+        assert!(body.contains("https://example.com"), "url 按钮丢了");
+        assert!(body.contains("cb_data"), "callback 按钮丢了");
+    }
+}
