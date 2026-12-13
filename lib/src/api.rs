@@ -19,7 +19,13 @@ use crate::stream::UpdatesStream;
 /// Main type for sending requests to the Telegram bot API.
 #[derive(Clone)]
 pub struct Api(Arc<ApiInner>);
+impl Api {
+    pub fn token(&self) -> &String {
+        &self.0.token
+    }
+}
 
+//-------------------------------------
 struct ApiInner {
     token: String,
     connector: Box<dyn Connector>,
